@@ -2721,17 +2721,30 @@
       const newestFirst = [...series].reverse();
       const q = (document.getElementById('pnl-search-input')?.value || '').trim().toLowerCase();
       const filtered = q ? newestFirst.filter(r => r.date.includes(q) || (r.note && r.note.toLowerCase().includes(q))) : newestFirst;
-      document.getElementById('pnl-ledger-tbody').innerHTML = filtered.map(row => `
-        <tr onclick="editProfitRow('${row.id}')" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-obsidian-850/80">
+      document.getElementById('pnl-ledger-tbody').innerHTML = filtered.map(row => {
+        let rowBg = 'hover:bg-slate-50 dark:hover:bg-obsidian-850/80';
+        let dateCellClass = 'text-slate-800 dark:text-slate-200';
+        if (row.highlight === 'yellow') {
+          rowBg = 'bg-amber-400/20 hover:bg-amber-400/30 font-extrabold';
+        } else if (row.highlight === 'green') {
+          dateCellClass = 'bg-emerald-500 text-white font-extrabold rounded px-2 py-0.5';
+        } else if (row.highlight === 'red') {
+          dateCellClass = 'bg-rose-600 text-white font-extrabold rounded px-2 py-0.5';
+        }
+        return `
+        <tr onclick="editProfitRow('${row.id}')" class="cursor-pointer transition ${rowBg}">
           <td class="px-2.5 py-2 text-center font-mono text-slate-400">${row.dayIndex}</td>
-          <td class="px-3 py-2 text-left font-mono whitespace-nowrap">${formatDDMMYYYY(row.date)}</td>
+          <td class="px-3 py-2 text-left font-mono whitespace-nowrap">
+            <span class="${dateCellClass}">${formatDDMMYYYY(row.date)}</span>
+            ${row.note ? `<div class="text-[10px] font-sans text-slate-500 dark:text-slate-400 truncate max-w-[180px]" title="${escapeHtml(row.note)}">${escapeHtml(row.note)}</div>` : ''}
+          </td>
           <td class="px-2.5 py-2 font-mono text-[11px]">${row.withdrawal ? `−${row.withdrawal}W ` : ''}${row.deposit ? `+${row.deposit}D` : (!row.withdrawal ? '—' : '')}</td>
           <td class="px-2.5 py-2 font-mono text-amber-500">${Math.round(row.expectedPlayingAmt).toLocaleString()}</td>
           <td class="px-2.5 py-2 font-mono font-extrabold text-indigo-500">${Math.round(row.closingPlayingAmt).toLocaleString()}</td>
           <td class="px-2.5 py-2 font-mono font-extrabold ${row.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${formatSignedNumber(row.pnl)}</td>
           <td class="px-3 py-2 font-mono font-black">${Math.round(row.accumulatedProfit).toLocaleString()}</td>
-        </tr>
-      `).join('');
+        </tr>`;
+      }).join('');
 
       if (!document.getElementById('tab-profit').classList.contains('hidden')) {
         const isDark = document.documentElement.classList.contains('dark');
@@ -2777,6 +2790,7 @@
       document.getElementById('pnl-deposit-input').value = '0';
       document.getElementById('pnl-closing-playing-input').value = '';
       document.getElementById('pnl-direct-amount-input').value = '';
+      document.getElementById('pnl-highlight-input').value = 'none';
       document.getElementById('pnl-note-input').value = '';
       document.getElementById('pnl-form-title').textContent = 'Log Session / Withdrawal';
       document.getElementById('pnl-submit-btn').textContent = '+ Save & Update Profit';
