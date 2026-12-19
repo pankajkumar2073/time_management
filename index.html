@@ -621,7 +621,10 @@
     <!-- TAB 3: WEEKLY & MONTHLY PROGRESS ANALYTICS -->
     <div id="tab-analytics" class="tab-panel hidden space-y-6">
       <div class="tf-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2 p-1 rounded-xl bg-slate-100 dark:bg-obsidian-850 border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-obsidian-850 border border-slate-200 dark:border-slate-700 flex-wrap">
+          <button type="button" id="analytics-subtab-daily" onclick="switchAnalyticsPeriod('daily')" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">
+            Daily Progress
+          </button>
           <button type="button" id="analytics-subtab-weekly" onclick="switchAnalyticsPeriod('weekly')" class="px-4 py-2 rounded-lg text-xs font-extrabold bg-indigo-600 text-white shadow-sm transition">
             Weekly Progress (Last 7 Days)
           </button>
@@ -643,6 +646,55 @@
             <i data-lucide="upload" class="w-3.5 h-3.5"></i>
             <span>Restore JSON</span>
           </button>
+        </div>
+      </div>
+
+      <!-- DAILY ANALYTICS VIEW -->
+      <div id="analytics-daily-view" class="hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="tf-card rounded-2xl p-4 border-emerald-500/30">
+            <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Daily Study Logged</div>
+            <div id="dy-kpi-study" class="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1">0.00h</div>
+            <div id="dy-kpi-study-sub" class="text-[11px] text-slate-400 mt-1">0 study blocks</div>
+          </div>
+          <div class="tf-card rounded-2xl p-4">
+            <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Sleep + Classes</div>
+            <div id="dy-kpi-sleep-class" class="text-2xl font-black font-mono text-violet-600 dark:text-violet-400 mt-1">0.00h</div>
+            <div id="dy-kpi-sleep-class-sub" class="text-[11px] text-slate-400 mt-1">7.5h + 3 classes</div>
+          </div>
+          <div class="tf-card rounded-2xl p-4">
+            <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Fixed + Unexpected</div>
+            <div id="dy-kpi-fix-unexp" class="text-2xl font-black font-mono text-amber-600 dark:text-amber-400 mt-1">0.00h</div>
+            <div id="dy-kpi-fix-unexp-sub" class="text-[11px] text-slate-400 mt-1">Deducted from 24H</div>
+          </div>
+          <div class="tf-card rounded-2xl p-4">
+            <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Remaining Time</div>
+            <div id="dy-kpi-remaining" class="text-2xl font-black font-mono text-sky-600 dark:text-sky-400 mt-1">0.00h</div>
+            <div id="dy-kpi-remaining-sub" class="text-[11px] text-slate-400 mt-1">0% of 24H used</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 tf-card rounded-2xl p-4 sm:p-5 min-w-0">
+            <div class="mb-4">
+              <h3 class="text-base font-extrabold text-slate-900 dark:text-white">DAILY 24H BREAKDOWN</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Sleep, Classes, Study, Fixed/Unexpected & Remaining</p>
+            </div>
+            <div class="h-56 sm:h-64 w-full">
+              <canvas id="dailyBreakdownChart"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 tf-card rounded-2xl p-4 sm:p-5 min-w-0">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Daily Blocks & Study Log</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">All blocks for the active date with hours subtracted and start-to-end times</p>
+              </div>
+              <button type="button" onclick="openAddTaskModal()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white">+ Add Block</button>
+            </div>
+            <div id="daily-logs-feed" class="divide-y divide-slate-200 dark:divide-slate-800 max-h-80 overflow-y-auto pr-1"></div>
+          </div>
         </div>
       </div>
 
@@ -1619,6 +1671,7 @@
       blockMins: 25
     };
 
+    let dailyBreakdownChartInstance = null;
     let weeklyPerfChartInstance = null;
     let weeklyTimeChartInstance = null;
     let monthlyChartInstance = null;
@@ -2482,8 +2535,12 @@
 
     function switchAnalyticsPeriod(period) {
       activeAnalyticsPeriod = period;
-      document.getElementById('analytics-subtab-weekly').className = period === 'weekly' ? 'px-4 py-2 rounded-lg text-xs font-extrabold bg-indigo-600 text-white shadow-sm' : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300';
-      document.getElementById('analytics-subtab-monthly').className = period === 'monthly' ? 'px-4 py-2 rounded-lg text-xs font-extrabold bg-indigo-600 text-white shadow-sm' : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300';
+      const activeCls = 'px-4 py-2 rounded-lg text-xs font-extrabold bg-indigo-600 text-white shadow-sm transition';
+      const idleCls = 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition';
+      document.getElementById('analytics-subtab-daily').className = period === 'daily' ? activeCls : idleCls;
+      document.getElementById('analytics-subtab-weekly').className = period === 'weekly' ? activeCls : idleCls;
+      document.getElementById('analytics-subtab-monthly').className = period === 'monthly' ? activeCls : idleCls;
+      document.getElementById('analytics-daily-view').classList.toggle('hidden', period !== 'daily');
       document.getElementById('analytics-weekly-view').classList.toggle('hidden', period !== 'weekly');
       document.getElementById('analytics-monthly-view').classList.toggle('hidden', period !== 'monthly');
       renderAnalyticsTab();
@@ -2494,7 +2551,52 @@
       const moDates = getRollingWindowDates(currentDate, 30);
       document.getElementById('analytics-window-label').textContent = activeAnalyticsPeriod === 'monthly'
         ? `Last 30 Days: ${moDates[0]} → ${currentDate}`
-        : `Last 7 Days: ${wkDates[0]} → ${currentDate}`;
+        : activeAnalyticsPeriod === 'daily'
+          ? `Daily Progress: ${currentDate}`
+          : `Last 7 Days: ${wkDates[0]} → ${currentDate}`;
+
+      // Daily Progress View
+      const curDay = getDayData(currentDate);
+      const curMetrics = calculateDayMetrics(curDay);
+      const curStudyCount = (curDay.tasks || []).filter(t => t.category === 'study').length;
+      const curDoneCount = (curDay.tasks || []).filter(t => t.completed).length;
+      const curTotalCount = (curDay.tasks || []).length;
+      const curUsedPct = Math.min(100, Math.round(((24 - curMetrics.availableHrs) / 24) * 100));
+
+      document.getElementById('dy-kpi-study').textContent = `${curMetrics.studyHrs.toFixed(2)}h`;
+      document.getElementById('dy-kpi-study-sub').textContent = `${curStudyCount} study block${curStudyCount === 1 ? '' : 's'} (${curMetrics.studyMins}m)`;
+      document.getElementById('dy-kpi-sleep-class').textContent = `${(curMetrics.sleepHrs + curMetrics.classesHrs).toFixed(2)}h`;
+      document.getElementById('dy-kpi-sleep-class-sub').textContent = `${curMetrics.sleepHrs}h sleep + ${curDay.classesCount} classes`;
+      document.getElementById('dy-kpi-fix-unexp').textContent = `${curMetrics.totalRoutineAndUnexpectedHrs.toFixed(2)}h`;
+      document.getElementById('dy-kpi-fix-unexp-sub').textContent = `${curDoneCount}/${curTotalCount} blocks done`;
+      document.getElementById('dy-kpi-remaining').textContent = `${curMetrics.availableHrs.toFixed(2)}h`;
+      document.getElementById('dy-kpi-remaining-sub').textContent = `${curUsedPct}% of 24H allocated`;
+
+      const dySorted = [...(curDay.tasks || [])].sort((a, b) => timeToMinutes(b.startTime) - timeToMinutes(a.startTime));
+      document.getElementById('daily-logs-feed').innerHTML = dySorted.length
+        ? dySorted.map(t => formatTaskLogItemHtml({ date: currentDate, task: t }, t.completed ? 'Done' : 'Pending')).join('')
+        : `<div class="py-8 text-center text-xs text-slate-400">No blocks on ${currentDate}.</div>`;
+
+
+
+      if (!document.getElementById('tab-analytics').classList.contains('hidden') && activeAnalyticsPeriod === 'daily') {
+        const ctxD = document.getElementById('dailyBreakdownChart')?.getContext('2d');
+        if (ctxD) {
+          if (dailyBreakdownChartInstance) dailyBreakdownChartInstance.destroy();
+          dailyBreakdownChartInstance = new Chart(ctxD, {
+            type: 'doughnut',
+            data: {
+              labels: ['Sleep', 'Classes', 'Study', 'Fixed+Unexp', 'Remaining'],
+              datasets: [{
+                data: [curMetrics.sleepHrs, curMetrics.classesHrs, curMetrics.studyHrs, curMetrics.totalRoutineAndUnexpectedHrs, curMetrics.availableHrs],
+                backgroundColor: ['#a78bfa', '#38bdf8', '#6366f1', '#fbbf24', '#10b981'],
+                borderWidth: 0
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: textColor, boxWidth: 10, font: { size: 11 } } } } }
+          });
+        }
+      }
 
       let wkStudy = 0, wkDed = 0, wkRem = 0, wkFixUnexp = 0;
       const wkLogs = [], sleepS = [], classS = [], studyS = [], fixUnexpS = [];
